@@ -1,0 +1,26 @@
+@import '@fontsource-variable/manrope';
+
+:root {
+  --ink: #0E2238;
+  --muted: #4B5A72;
+  --paper: #F3F6FA;
+  --surface: #FFFFFF;
+  --line: #DCE3EC;
+  --blue: #1257C4;
+  --blue-dark: #0D418F;
+  --tint: #E7EFFB;
+  --amber: #C2600F;
+  --amber-ink: #8F4407;
+  --green: #14804A;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: 'Manrope Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-size: 16px;
+  -webkit-font-smoothing: antialiased;
+}
+:focus-visible { outline: 3px solid #7FB0FF; outline-offset: 2px; }

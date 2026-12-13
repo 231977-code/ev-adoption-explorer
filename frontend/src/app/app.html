@@ -1,0 +1,192 @@
+<a class="skip" href="#content">Skip to content</a>
+
+<header class="bar">
+  <div class="bar-inner">
+    <div class="brand">
+      <svg aria-hidden="true" viewBox="0 0 32 32" width="32" height="32">
+        <rect width="32" height="32" rx="8" fill="#1257C4" />
+        <path d="M17.5 5 9 18h6l-1.5 9L22 14h-6z" fill="#fff" />
+      </svg>
+      <div>
+        <div class="brand-name">EV Adoption Explorer</div>
+        <div class="brand-sub">Hybrid and electric cars in 107 Italian provinces</div>
+      </div>
+    </div>
+    <nav class="tabs" aria-label="Sections">
+      <button type="button" class="tab" [class.active]="tab() === 'predict'" [attr.aria-current]="tab() === 'predict' ? 'page' : null" (click)="show('predict')">Predict</button>
+      <button type="button" class="tab" [class.active]="tab() === 'models'" [attr.aria-current]="tab() === 'models' ? 'page' : null" (click)="show('models')">Models</button>
+      <button type="button" class="tab" [class.active]="tab() === 'about'" [attr.aria-current]="tab() === 'about' ? 'page' : null" (click)="show('about')">About</button>
+    </nav>
+    <div class="status" [class.ok]="connected() === true" [class.down]="connected() === false">
+      <span class="dot" aria-hidden="true"></span>
+      @if (connected() === true) { Back end connected }
+      @else if (connected() === false) { Back end not reachable }
+      @else { Connecting }
+    </div>
+  </div>
+</header>
+
+<main id="content" class="page">
+  @if (error()) {
+    <div class="alert" role="alert">
+      <p>{{ error() }}</p>
+      <button type="button" class="btn ghost" (click)="start()">Try again</button>
+    </div>
+  }
+
+  @if (tab() === 'predict') {
+    <section class="intro">
+      <h1>Where do low-emission cars spread, and why?</h1>
+      <p>Choose a province. The model places it among all 107 provinces and shows which factors push it up or down. Move a slider to test a what-if case.</p>
+    </section>
+
+    <div class="grid">
+      <section class="card inputs" aria-labelledby="inputs-title">
+        <h2 id="inputs-title">Inputs</h2>
+        <div class="row2">
+          <div class="field">
+            <label for="province">Province</label>
+            <select id="province" [value]="province()" (change)="chooseProvince($any($event.target).value)">
+              @for (name of provinces(); track name) {
+                <option [value]="name" [selected]="name === province()">{{ name }}</option>
+              }
+            </select>
+          </div>
+          <div class="field">
+            <label for="year">Year</label>
+            <select id="year" [value]="year()" (change)="chooseYear($any($event.target).value)">
+              @for (y of years(); track y) {
+                <option [value]="y" [selected]="y === year()">{{ y }}</option>
+              }
+            </select>
+          </div>
+        </div>
+
+        <p class="hint">The sliders start at the real values of this province. Each one runs from the lowest to the highest province of that year.</p>
+
+        @for (item of inputs(); track item.key) {
+          <div class="field">
+            <div class="slider-head">
+              <label [for]="'in-' + item.key">{{ item.label }}</label>
+              <output [class.changed]="item.value !== original()[item.key]">{{ format(item) }}</output>
+            </div>
+            <input type="range" [id]="'in-' + item.key" [min]="item.min" [max]="item.max" [step]="item.step" [value]="item.value"
+              (input)="setInput(item.key, $any($event.target).value)" (change)="predict()" />
+          </div>
+        }
+
+        <div class="actions">
+          <button type="button" class="btn primary" [disabled]="loading()" (click)="predict()">
+            {{ loading() ? 'Predicting' : 'Predict' }}
+          </button>
+          <button type="button" class="btn ghost" [disabled]="changedCount() === 0" (click)="resetInputs()">Reset inputs</button>
+        </div>
+      </section>
+
+      <div class="results">
+        @if (result(); as r) {
+          <section class="card" aria-labelledby="result-title">
+            <div class="card-head">
+              <h2 id="result-title">Prediction for {{ r.province }}, {{ r.year }}</h2>
+              @if (r.changed_inputs.length > 0) {
+                <span class="tag">What-if case, {{ r.changed_inputs.length }} input{{ r.changed_inputs.length > 1 ? 's' : '' }} changed</span>
+              }
+            </div>
+
+            <div class="headline">
+              <div class="rank"><span class="rank-num">{{ r.rank }}</span><span class="rank-of">of {{ r.total }}</span></div>
+              <p class="headline-text">
+                Predicted rank among the provinces. Rank 1 has the highest share of hybrid and electric cars.
+                The position score is <strong>{{ r.prediction.toFixed(2) }}</strong> on a scale from 0 to 1.
+              </p>
+            </div>
+
+            <figure class="strip">
+              <svg viewBox="0 0 1000 74" preserveAspectRatio="none" role="img" [attr.aria-label]="'Each line is one province. ' + r.province + ' is predicted at position ' + r.prediction.toFixed(2) + ' and is at ' + r.actual_position.toFixed(2) + ' in the data.'">
+                <line x1="10" x2="990" y1="46" y2="46" class="strip-base" />
+                @for (p of r.all_positions; track $index) {
+                  <line [attr.x1]="stripX(p)" [attr.x2]="stripX(p)" y1="30" y2="46" class="strip-tick" />
+                }
+                <line [attr.x1]="stripX(r.actual_position)" [attr.x2]="stripX(r.actual_position)" y1="18" y2="56" class="strip-actual" />
+                <line [attr.x1]="stripX(r.actual_position)" [attr.x2]="stripX(r.actual_position)" y1="56" y2="68" class="strip-actual-foot" />
+                <line [attr.x1]="stripX(r.prediction)" [attr.x2]="stripX(r.prediction)" y1="14" y2="46" class="strip-pred" />
+                <path [attr.d]="'M' + stripX(r.prediction) + ' 16 l-8 -12 h16 z'" class="strip-pred-head" />
+              </svg>
+              <div class="strip-ends"><span>Lowest province</span><span>Highest province</span></div>
+              <figcaption class="legend">
+                <span><i class="key pred"></i>Predicted</span>
+                <span><i class="key actual"></i>In the data: {{ r.actual_share.toFixed(2) }}% of cars are hybrid or electric</span>
+                <span><i class="key tick"></i>One line per province</span>
+              </figcaption>
+            </figure>
+          </section>
+
+          <section class="card" aria-labelledby="why-title">
+            <h2 id="why-title">Why this result</h2>
+            <p class="hint">The six factors with the largest effect on this prediction, from SHAP values. Low, medium or high says where this province stands on that factor.</p>
+            <ul class="factors">
+              @for (f of r.factors; track f.key) {
+                <li>
+                  <span class="factor-label">{{ f.label }} <span class="level">{{ f.level }} here</span></span>
+                  <span class="factor-track"><span class="factor-bar" [class.lowers]="f.effect === 'lowers'" [style.width.%]="factorWidth(f.value)"></span></span>
+                  <span class="factor-effect" [class.lowers]="f.effect === 'lowers'">{{ f.effect }}</span>
+                </li>
+              }
+            </ul>
+          </section>
+        } @else if (!error()) {
+          <section class="card empty"><p>Loading the first prediction.</p></section>
+        }
+      </div>
+    </div>
+  }
+
+  @if (tab() === 'models') {
+    <section class="intro">
+      <h1>Twelve models, one strict test</h1>
+      <p>Each model predicted provinces it had never seen during training. The score is R²: 1 is perfect, 0 is no better than guessing the average.</p>
+    </section>
+    <section class="card">
+      <ul class="models">
+        @for (m of models(); track m.model) {
+          <li [class.in-use]="m.in_use">
+            <span class="model-name">{{ m.model }}
+              @if (m.in_use) { <span class="tag solid">Used on this site</span> }
+              @if (m.origin === 'original study') { <span class="tag">Original study</span> }
+            </span>
+            <span class="model-track"><span class="model-bar" [style.width.%]="modelWidth(m.r2)"></span></span>
+            <span class="model-score">{{ m.r2.toFixed(2) }}</span>
+          </li>
+        }
+      </ul>
+      <p class="hint">The original study reported R² 0.88 for XGBoost when the same provinces were used for training and testing. On unseen provinces it reaches 0.67.</p>
+    </section>
+  }
+
+  @if (tab() === 'about') {
+    <section class="intro">
+      <h1>About this project</h1>
+      <p>A course project for DevOps Engineering. It re-examines a published study of electric car adoption in Italy and turns the result into a working application.</p>
+    </section>
+    <div class="about">
+      <section class="card">
+        <h2>The data</h2>
+        <p>Public dataset of Miconi and Dimitri (PLOS ONE, 2023), built from ISTAT statistics. It covers 107 provinces from 2015 to 2019 with indicators on income, companies, the car fleet, air quality, charging points and photovoltaic plants.</p>
+      </section>
+      <section class="card">
+        <h2>What is predicted</h2>
+        <p>The share of hybrid plus electric cars, scaled inside each year so that 0 is the lowest province and 1 the highest. The model sees 28 indicators. The petrol, diesel and gas shares are left out because they give the answer away.</p>
+      </section>
+      <section class="card">
+        <h2>Limits</h2>
+        <p>The data ends in 2019 and covers one country. The provinces shown here were part of the training data, so the prediction is close to the real value. The sliders show how the model reacts, not what would happen in reality.</p>
+      </section>
+      <section class="card">
+        <h2>How it is built</h2>
+        <p>Angular front end, Flask back end with an Extra Trees model and SHAP, one Docker image for each part, Docker Compose to run both, and a GitHub Actions workflow that tests the back end and builds the images on every push.</p>
+      </section>
+    </div>
+  }
+</main>
+
+<footer class="foot">EV Adoption Explorer. Data: Miconi and Dimitri, PLOS ONE 18(1): e0279040, 2023.</footer>
